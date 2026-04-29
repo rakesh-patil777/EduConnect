@@ -1,0 +1,90 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// SQLite doesn't support Enums natively in Prisma, we'll use Strings with defaults
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  password      String?
+  image         String?
+  role          String    @default("STUDENT") // STUDENT, TUTOR, PARENT, ADMIN
+  emailVerified DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  studentProfile StudentProfile?
+  tutorProfile   TutorProfile?
+
+  sessionsAsTutor   Session[] @relation("TutorSessions")
+  sessionsAsStudent Session[] @relation("StudentSessions")
+  messagesSent      Message[] @relation("MessagesSent")
+  messagesReceived  Message[] @relation("MessagesReceived")
+}
+
+model StudentProfile {
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gradeLevel String?
+  subjects   String   // JSON stringified array or comma separated
+  parentId   String?
+}
+
+model TutorProfile {
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bio        String?  
+  subjects   String   // JSON stringified array
+  hourlyRate Float    @default(0.0)
+  rating     Float    @default(0.0)
+  isVerified Boolean  @default(false)
+}
+
+model Session {
+  id          String        @id @default(cuid())
+  tutorId     String
+  tutor       User          @relation("TutorSessions", fields: [tutorId], references: [id])
+  studentId   String
+  student     User          @relation("StudentSessions", fields: [studentId], references: [id])
+  date        DateTime
+  duration    Int
+  status      String        @default("PENDING") // PENDING, CONFIRMED, CANCELLED, COMPLETED
+  meetingUrl  String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  booking     Booking?
+}
+
+model Booking {
+  id          String   @id @default(cuid())
+  sessionId   String   @unique
+  session     Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  status      String   @default("UNPAID")
+  stripeId    String?
+  amount      Float
+  createdAt   DateTime @default(now())
+}
+
+model Message {
+  id         String   @id @default(cuid())
+  senderId   String
+  sender     User     @relation("MessagesSent", fields: [senderId], references: [id])
+  receiverId String
+  receiver   User     @relation("MessagesReceived", fields: [receiverId], references: [id])
+  content    String   
+  hasRead    Boolean  @default(false)
+  createdAt  DateTime @default(now())
+}
